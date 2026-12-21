@@ -5,28 +5,28 @@ from ai_monitor.decorators import track_inference, track_llm_call
 
 
 class TestDecorators:
-    def test_track_llm_call_records_success(self):
+    def test_api_decorator_records_success(self):
         registry = CollectorRegistry()
         metrics = LLMMetrics(prefix="dtest", registry=registry)
 
-        @track_llm_call(metrics, provider="openai", model="gpt-4o")
-        def fake_llm():
+        @track_llm_call(metrics, provider="service-a", model="standard")
+        def fake_request():
             return "response"
 
-        result = fake_llm()
+        result = fake_request()
         assert result == "response"
 
         val = registry.get_sample_value(
             "dtest_llm_requests_total",
-            {"provider": "openai", "model": "gpt-4o", "status": "success"},
+            {"provider": "service-a", "model": "standard", "status": "success"},
         )
         assert val == 1.0
 
-    def test_track_llm_call_records_errors(self):
+    def test_api_decorator_records_errors(self):
         registry = CollectorRegistry()
         metrics = LLMMetrics(prefix="derr", registry=registry)
 
-        @track_llm_call(metrics, provider="openai", model="gpt-4o")
+        @track_llm_call(metrics, provider="service-a", model="standard")
         def failing_call():
             raise RuntimeError("API down")
 
@@ -37,7 +37,7 @@ class TestDecorators:
 
         err = registry.get_sample_value(
             "derr_llm_errors_total",
-            {"provider": "openai", "model": "gpt-4o", "error_type": "RuntimeError"},
+            {"provider": "service-a", "model": "standard", "error_type": "RuntimeError"},
         )
         assert err == 1.0
 
@@ -73,3 +73,10 @@ class TestDecorators:
             "dlat_model_prediction_latency_count", {"model_name": "toxicity"},
         )
         assert count == 1.0
+
+
+def test_service_metrics_public_names():
+    from service_metrics import RequestMetrics, track_request
+
+    assert RequestMetrics is LLMMetrics
+    assert track_request is track_llm_call

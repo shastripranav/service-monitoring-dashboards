@@ -12,21 +12,17 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from ai_monitor import AgentMetrics, LLMMetrics, ModelMetrics
 
 from .mock_agents import simulate_routing
-from .mock_llm import simulate_llm_call
+from .mock_llm import DEMO_RATES, MODELS, simulate_llm_call
 from .mock_model import simulate_prediction
 
 prefix = os.getenv("METRICS_PREFIX", "demo")
 _sim_interval = float(os.getenv("SIMULATION_INTERVAL", "2.0"))
 
-llm = LLMMetrics(prefix=prefix)
+api_metrics = LLMMetrics(prefix=prefix, rates=DEMO_RATES)
 ml = ModelMetrics(prefix=prefix)
 agent = AgentMetrics(prefix=prefix)
 
-_LLM_MODELS = [
-    ("openai", "gpt-4o"),
-    ("openai", "gpt-4o-mini"),
-    ("anthropic", "claude-3-5-sonnet"),
-]
+_API_MODELS = tuple(MODELS)
 _ML_MODELS = [
     ("sentiment-v2", "2.1.0"),
     ("toxicity-clf", "1.4.2"),
@@ -35,12 +31,12 @@ _ML_MODELS = [
 _tasks: list[asyncio.Task] = []
 
 
-async def _run_llm_simulation():
-    """Generates realistic LLM API call metrics in a loop."""
+async def _run_api_simulation():
+    """Generate sample API usage metrics in a loop."""
     while True:
-        provider, model_name = random.choice(_LLM_MODELS)
+        provider, model_name = random.choice(_API_MODELS)
         result = await simulate_llm_call(provider, model_name)
-        llm.record_call(
+        api_metrics.record_call(
             provider=provider,
             model=model_name,
             input_tokens=result["input_tokens"],
@@ -89,7 +85,7 @@ async def _run_agent_simulation():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # stagger tasks to avoid metric bursts on startup
-    _tasks.append(asyncio.create_task(_run_llm_simulation()))
+    _tasks.append(asyncio.create_task(_run_api_simulation()))
     await asyncio.sleep(0.3)
     _tasks.append(asyncio.create_task(_run_model_simulation()))
     await asyncio.sleep(0.3)
@@ -99,7 +95,7 @@ async def lifespan(app: FastAPI):
         t.cancel()
 
 
-app = FastAPI(title="AI Monitoring Demo", lifespan=lifespan)
+app = FastAPI(title="Service Monitoring Demo", lifespan=lifespan)
 
 
 @app.get("/metrics")
@@ -116,9 +112,9 @@ async def health():
 async def simulate_burst(count: int = 20):
     """Trigger a burst of simulated activity for demo purposes."""
     for _ in range(count):
-        provider, model_name = random.choice(_LLM_MODELS)
+        provider, model_name = random.choice(_API_MODELS)
         result = await simulate_llm_call(provider, model_name)
-        llm.record_call(
+        api_metrics.record_call(
             provider=provider,
             model=model_name,
             input_tokens=result["input_tokens"],

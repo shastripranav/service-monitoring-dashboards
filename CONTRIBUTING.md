@@ -1,11 +1,11 @@
-# Contributing to ai-monitoring-dashboards
+# Contributing to the monitoring dashboards
 
 MIT licensed, contributions welcome. Particularly useful contributions: new dashboard JSON for additional model providers, alerting rules for common failure modes, and documentation for non-Docker setups.
 
 ## How to Contribute
 
 1. Fork the repo on GitHub.
-2. Create a topic branch off `main` (e.g. `feat/cohere-dashboard`).
+2. Create a topic branch off `main` (e.g. `feat/latency-dashboard`).
 3. Verify the stack still spins up cleanly with `docker compose up --build` and that any new dashboards render with the included demo data.
 4. Open a pull request describing what you've added or changed.
 

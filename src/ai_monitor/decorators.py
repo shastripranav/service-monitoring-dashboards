@@ -14,11 +14,11 @@ def track_llm_call(
     provider: str = "unknown",
     model: str = "unknown",
 ):
-    """Decorator factory for wrapping functions that make LLM API calls.
+    """Decorator factory for timing API calls and recording failures.
 
     Usage:
-        @track_llm_call(llm_metrics, provider="openai", model="gpt-4o")
-        def ask_gpt(prompt):
+        @track_llm_call(metrics, provider="service-a", model="standard")
+        def get_reply(prompt):
             return client.chat(prompt)
     """
 

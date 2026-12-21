@@ -274,7 +274,7 @@
     }
   ],
   "schemaVersion": 39,
-  "tags": ["ai", "agent", "orchestration", "monitoring"],
+  "tags": ["agent", "orchestration", "monitoring"],
   "templating": { "list": [] },
   "time": { "from": "now-15m", "to": "now" },
   "timepicker": {},

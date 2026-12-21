@@ -277,12 +277,12 @@
     }
   ],
   "schemaVersion": 39,
-  "tags": ["ai", "llm", "monitoring"],
+  "tags": ["api", "usage", "monitoring"],
   "templating": { "list": [] },
   "time": { "from": "now-15m", "to": "now" },
   "timepicker": {},
   "timezone": "",
-  "title": "LLM API Monitor",
+  "title": "API Usage",
   "uid": "llm-api-monitor",
   "version": 1,
   "refresh": "5s"

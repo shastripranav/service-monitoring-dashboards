@@ -24,19 +24,27 @@ class _CallTracker:
 
 
 class LLMMetrics:
-    """Prometheus metrics collector for LLM API call monitoring.
+    """Prometheus metrics for API requests.
 
     Supports context manager, decorator, and manual recording interfaces
     for tracking request latency, token usage, cost, and errors.
     """
 
-    def __init__(self, prefix: str = "", registry: CollectorRegistry | None = None):
+    def __init__(
+        self,
+        prefix: str = "",
+        registry: CollectorRegistry | None = None,
+        *,
+        rates: dict[str, dict[str, dict[str, float]]] | None = None,
+    ):
+        """Optional rates replace the built-in table. Use USD per token for each label pair."""
         self._registry = registry or REGISTRY
+        self._rates = COST_PER_TOKEN if rates is None else rates
         pfx = f"{prefix}_" if prefix else ""
 
         self._requests = Counter(
             f"{pfx}llm_requests",
-            "Total LLM API calls",
+            "Total API requests",
             ["provider", "model", "status"],
             registry=self._registry,
         )
@@ -48,7 +56,7 @@ class LLMMetrics:
         )
         self._duration = Histogram(
             f"{pfx}llm_request_duration_seconds",
-            "LLM request latency in seconds",
+            "API request latency in seconds",
             ["provider", "model"],
             buckets=DEFAULT_LATENCY_BUCKETS,
             registry=self._registry,
@@ -61,14 +69,14 @@ class LLMMetrics:
         )
         self._errors = Counter(
             f"{pfx}llm_errors",
-            "Total LLM errors",
+            "Total API errors",
             ["provider", "model", "error_type"],
             registry=self._registry,
         )
 
     @contextmanager
     def track_call(self, provider: str, model: str):
-        """Context manager that tracks an LLM API call.
+        """Context manager that tracks an API call.
 
         Yields a tracker object — call tracker.set_tokens() inside the
         block to record token usage. Duration and error status are
@@ -120,7 +128,7 @@ class LLMMetrics:
         error: bool = False,
         error_type: str = "",
     ):
-        """Manually record a completed LLM API call with all metrics."""
+        """Manually record a completed API call with all metrics."""
         status = "error" if error else "success"
         self._requests.labels(provider=provider, model=model, status=status).inc()
 
@@ -174,7 +182,7 @@ class LLMMetrics:
     def _calculate_cost(
         self, provider: str, model: str, input_tokens: int, output_tokens: int
     ) -> float:
-        pricing = COST_PER_TOKEN.get(provider, {}).get(model)
+        pricing = self._rates.get(provider, {}).get(model)
         if not pricing:
             return 0.0
         return input_tokens * pricing["input"] + output_tokens * pricing["output"]

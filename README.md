@@ -1,8 +1,6 @@
-# AI/ML Monitoring Dashboard Templates
+# Service Monitoring Dashboards
 
-[![CI](https://github.com/shastripranav/ai-monitoring-dashboards/actions/workflows/ci.yml/badge.svg)](https://github.com/shastripranav/ai-monitoring-dashboards/actions/workflows/ci.yml)
-
-Pre-built Grafana dashboards and a Python Prometheus metrics library for monitoring LLM APIs, ML model performance, and multi-agent orchestration.
+Track API usage and cost, prediction quality, and agent routing in Grafana. The Python library exposes metrics for Prometheus.
 
 Ships as a Docker Compose stack — `docker compose up` gives you Prometheus, Grafana, and a demo FastAPI app with three dashboards auto-provisioned and showing live data within 60 seconds.
 
@@ -17,13 +15,13 @@ Then open:
 - **Prometheus**: [http://localhost:9090](http://localhost:9090)
 - **Demo API**: [http://localhost:8000/health](http://localhost:8000/health)
 
-Trigger a burst of activity: `curl -X POST http://localhost:8000/api/simulate?count=50`
+Generate a burst of traffic with `curl -X POST "http://localhost:8000/api/simulate?count=50"`.
 
 ## Dashboards
 
 | Dashboard | What it monitors |
 |---|---|
-| **LLM API Monitor** | Token usage, cost tracking, latency percentiles, error rates across LLM providers |
+| **API Usage** | Token usage, cost tracking, latency percentiles, error rates by provider |
 | **Model Performance** | Prediction accuracy, feature drift, inference latency, throughput |
 | **Agent Orchestration** | Routing distribution, agent response times, supervisor iterations, fallback rates |
 
@@ -35,25 +33,28 @@ Install the metrics library in your own project:
 pip install -e .
 ```
 
-### LLM Metrics
+### Request metrics
+
+The collector exports provider and model labels as supplied. The demo uses aliases
+and illustrative rates. For real traffic, use labels from the built-in rate table
+or provide your own rates in USD per token. Unrecognized pairs contribute zero
+to the reported cost.
 
 ```python
-from ai_monitor import LLMMetrics
+from service_metrics import RequestMetrics
 
-metrics = LLMMetrics(prefix="myapp")
+# Illustrative rates for a local example
+rates = {"service-a": {"standard": {"input": 2.50 / 1_000_000, "output": 10.00 / 1_000_000}}}
+metrics = RequestMetrics(prefix="myapp", rates=rates)
 
-# Context manager — tracks duration automatically
-with metrics.track_call(provider="openai", model="gpt-4o") as tracker:
-    response = openai.chat.completions.create(...)
-    tracker.set_tokens(
-        input_tokens=response.usage.prompt_tokens,
-        output_tokens=response.usage.completion_tokens,
-    )
+# Time the request and record token counts from its response
+with metrics.track_call(provider="service-a", model="standard") as tracker:
+    tracker.set_tokens(input_tokens=120, output_tokens=60)
 
-# Manual recording
+# Alternatively, record metrics after the call
 metrics.record_call(
-    provider="openai",
-    model="gpt-4o-mini",
+    provider="service-a",
+    model="standard",
     input_tokens=150,
     output_tokens=340,
     latency_ms=820,
@@ -63,7 +64,7 @@ metrics.record_call(
 ### Model Metrics
 
 ```python
-from ai_monitor import ModelMetrics
+from service_metrics import ModelMetrics
 
 ml = ModelMetrics(prefix="myapp")
 
@@ -75,7 +76,7 @@ ml.set_drift("sentiment-v2", "text_length", 0.08)
 ### Agent Metrics
 
 ```python
-from ai_monitor import AgentMetrics
+from service_metrics import AgentMetrics
 
 agent = AgentMetrics(prefix="myapp")
 
@@ -87,13 +88,15 @@ agent.observe_iterations(3)
 ### Decorators
 
 ```python
-from ai_monitor import LLMMetrics, track_llm_call
+from service_metrics import RequestMetrics, track_request
 
-metrics = LLMMetrics(prefix="myapp")
+metrics = RequestMetrics(prefix="decorator_demo")
 
-@track_llm_call(metrics, provider="openai", model="gpt-4o")
-def ask_gpt(prompt: str):
-    return client.chat.completions.create(model="gpt-4o", messages=[...])
+@track_request(metrics, provider="service-a", model="standard")
+def get_reply(prompt: str):
+    return f"Example reply to {prompt}"
+
+get_reply("Hello")
 ```
 
 ## Architecture
@@ -105,9 +108,9 @@ def ask_gpt(prompt: str):
 │  port 8000   │                         │  port 9090 │               │ port 3k │
 └──────────────┘                         └────────────┘               └─────────┘
        │
-       ├── ai_monitor.LLMMetrics      → llm_requests_total, llm_tokens_total, ...
-       ├── ai_monitor.ModelMetrics    → model_predictions_total, model_accuracy_score, ...
-       └── ai_monitor.AgentMetrics   → agent_routing_total, agent_response_duration, ...
+       ├── API usage      → requests, token counts, latency and cost
+       ├── Predictions    → throughput, accuracy and feature drift
+       └── Agent routing  → routing decisions, duration and fallback counts
 ```
 
 ## Configuration

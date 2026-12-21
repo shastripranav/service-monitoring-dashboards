@@ -254,7 +254,7 @@
     }
   ],
   "schemaVersion": 39,
-  "tags": ["ai", "ml", "model", "monitoring"],
+  "tags": ["ml", "model", "monitoring"],
   "templating": { "list": [] },
   "time": { "from": "now-30m", "to": "now" },
   "timepicker": {},

@@ -11,11 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Three pre-built Grafana dashboards: LLM API Monitor (token usage, cost tracking, latency percentiles, error rates), Model Performance (prediction accuracy, feature drift, inference latency, throughput), and Agent Orchestration (routing distribution, agent response times, supervisor iterations, fallback rates)
-- Python Prometheus metrics library (`ai_monitor`) with three modules: `LLMMetrics` (requests, tokens, latency, USD cost), `ModelMetrics` (predictions, accuracy, drift), and `AgentMetrics` (routing, response duration, iterations)
-- Context-manager and decorator helpers (`track_call`, `track_llm_call`) for automatic latency and token tracking around LLM calls
+- Three Grafana dashboards for API usage, prediction performance and agent orchestration
+- Python collectors for request counts, token usage, cost, latency, accuracy, drift and routing decisions
+- A context manager for recording tokens and latency, plus a decorator for recording request latency and errors
 - One-command Docker Compose stack bundling Prometheus, Grafana, and a demo FastAPI app exposing `/metrics`
 - Auto-provisioned Grafana datasource and dashboards (no manual import needed) accessible without login on startup
-- Demo simulation endpoint (`/api/simulate`) for generating realistic LLM, model, and agent traffic patterns to populate the stack
+- Demo simulation endpoint (`/api/simulate`) for generating sample request and routing metrics
 - Configurable metric prefix (`METRICS_PREFIX`) and simulation cadence (`SIMULATION_INTERVAL`) via environment variables
 - Documentation and code examples covering library integration, custom metric prefixes, and embedding the metrics modules in user applications

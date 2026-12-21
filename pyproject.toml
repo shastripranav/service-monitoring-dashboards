@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ai-monitoring-dashboards"
 version = "0.1.0"
-description = "Pre-built Grafana dashboards and Prometheus metrics library for AI/ML monitoring"
+description = "Grafana dashboards and Prometheus metrics for prediction services, API usage and agent routing"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -31,4 +31,4 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ai_monitor"]
+packages = ["src/ai_monitor", "src/service_metrics"]
