@@ -17,7 +17,9 @@ def track_llm_call(
     """Decorator factory for timing API calls and recording failures.
 
     Usage:
-        @track_llm_call(metrics, provider="service-a", model="standard")
+        from service_metrics import track_request
+
+        @track_request(metrics, provider="service-a", model="standard")
         def get_reply(prompt):
             return client.chat(prompt)
     """

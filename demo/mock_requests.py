@@ -21,7 +21,7 @@ MODELS = {
 }
 
 
-async def simulate_llm_call(provider: str, model: str) -> dict:
+async def simulate_request(provider: str, model: str) -> dict:
     cfg = MODELS.get((provider, model), {"latency": (0.2, 1.0), "tokens": (100, 500)})
 
     latency = random.uniform(*cfg["latency"])

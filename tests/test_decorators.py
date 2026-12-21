@@ -1,15 +1,20 @@
 from prometheus_client import CollectorRegistry
 
-from ai_monitor import LLMMetrics, ModelMetrics
-from ai_monitor.decorators import track_inference, track_llm_call
+from service_metrics import (
+    AgentMetrics,
+    ModelMetrics,
+    RequestMetrics,
+    track_inference,
+    track_request,
+)
 
 
 class TestDecorators:
     def test_api_decorator_records_success(self):
         registry = CollectorRegistry()
-        metrics = LLMMetrics(prefix="dtest", registry=registry)
+        metrics = RequestMetrics(prefix="dtest", registry=registry)
 
-        @track_llm_call(metrics, provider="service-a", model="standard")
+        @track_request(metrics, provider="service-a", model="standard")
         def fake_request():
             return "response"
 
@@ -24,9 +29,9 @@ class TestDecorators:
 
     def test_api_decorator_records_errors(self):
         registry = CollectorRegistry()
-        metrics = LLMMetrics(prefix="derr", registry=registry)
+        metrics = RequestMetrics(prefix="derr", registry=registry)
 
-        @track_llm_call(metrics, provider="service-a", model="standard")
+        @track_request(metrics, provider="service-a", model="standard")
         def failing_call():
             raise RuntimeError("API down")
 
@@ -76,7 +81,11 @@ class TestDecorators:
 
 
 def test_service_metrics_public_names():
-    from service_metrics import RequestMetrics, track_request
+    import ai_monitor
+    from ai_monitor import decorators
 
-    assert RequestMetrics is LLMMetrics
-    assert track_request is track_llm_call
+    assert RequestMetrics is ai_monitor.LLMMetrics
+    assert ModelMetrics is ai_monitor.ModelMetrics
+    assert AgentMetrics is ai_monitor.AgentMetrics
+    assert track_request is ai_monitor.track_llm_call is decorators.track_llm_call
+    assert track_inference is ai_monitor.track_inference is decorators.track_inference

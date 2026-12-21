@@ -9,16 +9,16 @@ from fastapi import FastAPI
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from ai_monitor import AgentMetrics, LLMMetrics, ModelMetrics
+from service_metrics import AgentMetrics, ModelMetrics, RequestMetrics
 
 from .mock_agents import simulate_routing
-from .mock_llm import DEMO_RATES, MODELS, simulate_llm_call
 from .mock_model import simulate_prediction
+from .mock_requests import DEMO_RATES, MODELS, simulate_request
 
 prefix = os.getenv("METRICS_PREFIX", "demo")
 _sim_interval = float(os.getenv("SIMULATION_INTERVAL", "2.0"))
 
-api_metrics = LLMMetrics(prefix=prefix, rates=DEMO_RATES)
+api_metrics = RequestMetrics(prefix=prefix, rates=DEMO_RATES)
 ml = ModelMetrics(prefix=prefix)
 agent = AgentMetrics(prefix=prefix)
 
@@ -31,20 +31,24 @@ _ML_MODELS = [
 _tasks: list[asyncio.Task] = []
 
 
+async def _record_sample_request():
+    provider, model_name = random.choice(_API_MODELS)
+    result = await simulate_request(provider, model_name)
+    api_metrics.record_call(
+        provider=provider,
+        model=model_name,
+        input_tokens=result["input_tokens"],
+        output_tokens=result["output_tokens"],
+        latency_ms=result["latency"] * 1000,
+        error=result["error"],
+        error_type=result.get("error_type", ""),
+    )
+
+
 async def _run_api_simulation():
     """Generate sample API usage metrics in a loop."""
     while True:
-        provider, model_name = random.choice(_API_MODELS)
-        result = await simulate_llm_call(provider, model_name)
-        api_metrics.record_call(
-            provider=provider,
-            model=model_name,
-            input_tokens=result["input_tokens"],
-            output_tokens=result["output_tokens"],
-            latency_ms=result["latency"] * 1000,
-            error=result["error"],
-            error_type=result.get("error_type", ""),
-        )
+        await _record_sample_request()
         await asyncio.sleep(random.uniform(_sim_interval * 0.25, _sim_interval * 1.5))
 
 
@@ -112,17 +116,7 @@ async def health():
 async def simulate_burst(count: int = 20):
     """Trigger a burst of simulated activity for demo purposes."""
     for _ in range(count):
-        provider, model_name = random.choice(_API_MODELS)
-        result = await simulate_llm_call(provider, model_name)
-        api_metrics.record_call(
-            provider=provider,
-            model=model_name,
-            input_tokens=result["input_tokens"],
-            output_tokens=result["output_tokens"],
-            latency_ms=result["latency"] * 1000,
-            error=result["error"],
-            error_type=result.get("error_type", ""),
-        )
+        await _record_sample_request()
 
         routing = simulate_routing()
         agent.record_routing(routing["agent_name"])

@@ -2,13 +2,14 @@ import time
 
 from prometheus_client import CollectorRegistry, generate_latest
 
-from ai_monitor import LLMMetrics
+from ai_monitor.config import COST_PER_TOKEN
+from service_metrics import RequestMetrics
 
 
-class TestLLMMetrics:
+class TestRequestMetrics:
     def setup_method(self):
         self.registry = CollectorRegistry()
-        self.metrics = LLMMetrics(prefix="test", registry=self.registry)
+        self.metrics = RequestMetrics(prefix="test", registry=self.registry)
 
     def test_record_call_increments_counter(self):
         self.metrics.record_call(
@@ -75,20 +76,29 @@ class TestLLMMetrics:
         assert status == 1.0
 
     def test_cost_calculation(self):
-        self.metrics.record_call(
-            provider="openai", model="gpt-4o",
-            input_tokens=1000, output_tokens=500, latency_ms=1000,
+        for provider, models in COST_PER_TOKEN.items():
+            for model, rate in models.items():
+                labels = {"provider": provider, "model": model}
+                self.metrics.record_call(
+                    **labels, input_tokens=1000, output_tokens=500, latency_ms=1000,
+                )
+                cost = self.registry.get_sample_value("test_llm_cost_dollars_total", labels)
+                expected = 1000 * rate["input"] + 500 * rate["output"]
+                assert abs(cost - expected) < 1e-9, labels
+
+    def test_built_in_rates_are_per_token(self):
+        # Independent reference prices in USD per million input and output tokens.
+        expected = [(0.15, 0.60), (0.25, 1.25), (2.50, 10.00), (3.00, 15.00), (10.00, 30.00)]
+        actual = sorted(
+            (rate["input"], rate["output"])
+            for models in COST_PER_TOKEN.values()
+            for rate in models.values()
         )
-        cost = self.registry.get_sample_value(
-            "test_llm_cost_dollars_total",
-            {"provider": "openai", "model": "gpt-4o"},
-        )
-        expected = 1000 * 2.50 / 1_000_000 + 500 * 10.00 / 1_000_000
-        assert abs(cost - expected) < 1e-9
+        assert actual == [(i / 1_000_000, o / 1_000_000) for i, o in expected]
 
     def test_custom_rates_are_local_to_one_collector(self):
         rates = {"service-a": {"standard": {"input": 0.000001, "output": 0.000003}}}
-        custom = LLMMetrics(prefix="custom", registry=self.registry, rates=rates)
+        custom = RequestMetrics(prefix="custom", registry=self.registry, rates=rates)
         labels = {"provider": "service-a", "model": "standard"}
         for collector in (self.metrics, custom):
             with collector.track_call(**labels) as tracker:

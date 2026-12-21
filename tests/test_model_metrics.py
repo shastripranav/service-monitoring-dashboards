@@ -1,6 +1,6 @@
 from prometheus_client import CollectorRegistry
 
-from ai_monitor import ModelMetrics
+from service_metrics import ModelMetrics
 
 
 class TestModelMetrics:
