@@ -6,7 +6,11 @@ from .config import DEFAULT_LATENCY_BUCKETS
 
 
 class ModelMetrics:
-    """Tracks ML model prediction performance, accuracy, and feature drift."""
+    """Tracks ML model prediction performance, accuracy, and feature drift.
+
+    Accuracy and drift are exported as given. Compute them in your own
+    evaluation job and pass the results to set_accuracy() and set_drift().
+    """
 
     def __init__(self, prefix: str = "", registry: CollectorRegistry | None = None):
         self._registry = registry or REGISTRY
@@ -31,7 +35,6 @@ class ModelMetrics:
             ["model_name"],
             registry=self._registry,
         )
-        # FIXME: drift calculation assumes normal distribution
         self._drift = Gauge(
             f"{pfx}model_feature_drift",
             "Feature drift score from training distribution",
@@ -62,6 +65,8 @@ class ModelMetrics:
         """Record a single model prediction with timing and error info."""
         self._predictions.labels(model_name=model_name, model_version=version).inc()
         self._info.labels(model_name=model_name, model_version=version).set(1)
+        # rate() cannot see the first value of a new series, so start the error count at 0
+        self._errors.labels(model_name=model_name, error_type="prediction_error")
 
         if latency_seconds > 0:
             self._latency.labels(model_name=model_name).observe(latency_seconds)

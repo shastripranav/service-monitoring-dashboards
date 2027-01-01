@@ -1,4 +1,4 @@
-"""Public names for request, prediction and routing metrics."""
+"""Alternative names for the ai_monitor classes. New code should import ai_monitor."""
 
 from ai_monitor import AgentMetrics, ModelMetrics, track_inference
 from ai_monitor import LLMMetrics as RequestMetrics

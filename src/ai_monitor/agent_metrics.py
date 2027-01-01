@@ -45,11 +45,10 @@ class AgentMetrics:
             registry=self._registry,
         )
 
-        # TODO: add support for custom supervisor names
-
     def record_routing(self, agent_name: str, supervisor: str = "default"):
         """Record a routing decision to a specific agent."""
         self._routing.labels(agent_name=agent_name, from_supervisor=supervisor).inc()
+        self._initialize_outcomes(agent_name)
 
     def observe_response(self, agent_name: str, duration_seconds: float):
         self._response_duration.labels(agent_name=agent_name).observe(duration_seconds)
@@ -63,3 +62,13 @@ class AgentMetrics:
 
     def record_fallback(self, agent_name: str):
         self._fallbacks.labels(agent_name=agent_name).inc()
+
+    def initialize_agent(self, agent_name: str, supervisor: str = "default"):
+        """Expose a known agent before traffic so rate() has a baseline for the first burst."""
+        self._routing.labels(agent_name=agent_name, from_supervisor=supervisor)
+        self._response_duration.labels(agent_name=agent_name)
+        self._initialize_outcomes(agent_name)
+
+    def _initialize_outcomes(self, agent_name: str):
+        self._errors.labels(agent_name=agent_name, error_type="unknown")
+        self._fallbacks.labels(agent_name=agent_name)

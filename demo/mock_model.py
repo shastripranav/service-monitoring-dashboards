@@ -6,9 +6,7 @@ import time
 _boot_time = time.monotonic()
 
 
-def simulate_prediction(
-    model_name: str = "sentiment-v2", version: str = "2.1.0"
-) -> dict:
+def simulate_prediction(model_name: str = "sentiment-v2", version: str = "2.1.0") -> dict:
     latency = max(0.005, random.gauss(0.045, 0.015))
 
     # drift increases linearly with time to simulate real-world degradation

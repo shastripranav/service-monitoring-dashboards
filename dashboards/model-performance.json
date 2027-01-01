@@ -23,10 +23,10 @@
       "title": "Model Versions",
       "type": "stat",
       "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "demo_model_info",
+          "expr": "{__name__=\"${prefix}model_info\"}",
           "legendFormat": "{{ model_name }} v{{ model_version }}",
           "refId": "A",
           "instant": true
@@ -50,6 +50,7 @@
         "colorMode": "background",
         "graphMode": "none",
         "textMode": "name",
+        "text": { "valueSize": 24 },
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
       }
     },
@@ -58,10 +59,10 @@
       "title": "Prediction Accuracy",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "demo_model_accuracy_score",
+          "expr": "{__name__=\"${prefix}model_accuracy_score\"}",
           "legendFormat": "{{ model_name }}",
           "refId": "A"
         }
@@ -107,10 +108,10 @@
       "description": "Statistical distance from training distribution",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "demo_model_feature_drift",
+          "expr": "{__name__=\"${prefix}model_feature_drift\"}",
           "legendFormat": "{{ model_name }} / {{ feature_name }}",
           "refId": "A"
         }
@@ -148,20 +149,20 @@
       "description": "Prediction latency percentiles",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, sum by (le, model_name) (rate(demo_model_prediction_latency_bucket[5m])))",
+          "expr": "histogram_quantile(0.50, sum by (le, model_name) (rate({__name__=\"${prefix}model_prediction_latency_bucket\"}[5m])))",
           "legendFormat": "p50 {{ model_name }}",
           "refId": "A"
         },
         {
-          "expr": "histogram_quantile(0.95, sum by (le, model_name) (rate(demo_model_prediction_latency_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, model_name) (rate({__name__=\"${prefix}model_prediction_latency_bucket\"}[5m])))",
           "legendFormat": "p95 {{ model_name }}",
           "refId": "B"
         },
         {
-          "expr": "histogram_quantile(0.99, sum by (le, model_name) (rate(demo_model_prediction_latency_bucket[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le, model_name) (rate({__name__=\"${prefix}model_prediction_latency_bucket\"}[5m])))",
           "legendFormat": "p99 {{ model_name }}",
           "refId": "C"
         }
@@ -194,10 +195,10 @@
       "description": "Predictions per second",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (model_name) (rate(demo_model_predictions_total[1m]))",
+          "expr": "sum by (model_name) (rate({__name__=\"${prefix}model_predictions_total\"}[1m]))",
           "legendFormat": "{{ model_name }}",
           "refId": "A"
         }
@@ -226,10 +227,10 @@
       "title": "Prediction Errors",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 20 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (model_name) (rate(demo_model_prediction_errors_total[5m]))",
+          "expr": "sum by (model_name) (rate(sum without (error_type) ({__name__=\"${prefix}model_prediction_errors_total\"})[5m:15s]))",
           "legendFormat": "{{ model_name }}",
           "refId": "A"
         }
@@ -254,8 +255,31 @@
     }
   ],
   "schemaVersion": 39,
-  "tags": ["ml", "model", "monitoring"],
-  "templating": { "list": [] },
+  "tags": ["ai", "ml", "model", "monitoring"],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus"
+      },
+      {
+        "name": "prefix",
+        "label": "Metric prefix",
+        "description": "Found in Prometheus, so it follows the prefix the app was started with",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": {
+          "query": "label_values({__name__=~\".*model_predictions_total\"}, __name__)",
+          "refId": "prefix"
+        },
+        "regex": "/^(.*)model_predictions_total$/",
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
   "time": { "from": "now-30m", "to": "now" },
   "timepicker": {},
   "timezone": "",

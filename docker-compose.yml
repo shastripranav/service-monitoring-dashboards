@@ -2,9 +2,10 @@ services:
   demo-app:
     build: .
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${DEMO_PORT:-8000}:8000"
     environment:
-      - METRICS_PREFIX=demo
+      - METRICS_PREFIX=${METRICS_PREFIX-demo}
+      - SIMULATION_INTERVAL=${SIMULATION_INTERVAL:-2.0}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -12,23 +13,23 @@ services:
       retries: 3
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.13.7
     ports:
-      - "9090:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
       - demo-app
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:13.3.3
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-      - GF_AUTH_ANONYMOUS_ENABLED=true
-      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set it in .env, see .env.example}
       - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/llm-api-monitor.json
+      # otherwise Grafana downloads newer plugins when it starts, whatever the image version
+      - GF_PLUGINS_PREINSTALL_DISABLED=true
     volumes:
       - ./dashboards:/var/lib/grafana/dashboards:ro
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro

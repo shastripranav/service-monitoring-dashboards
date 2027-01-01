@@ -1,6 +1,6 @@
 from prometheus_client import CollectorRegistry
 
-from service_metrics import AgentMetrics
+from ai_monitor import AgentMetrics
 
 
 class TestAgentMetrics:
@@ -27,14 +27,16 @@ class TestAgentMetrics:
     def test_observe_response(self):
         self.metrics.observe_response("finance", 0.5)
         count = self.registry.get_sample_value(
-            "test_agent_response_duration_count", {"agent_name": "finance"},
+            "test_agent_response_duration_count",
+            {"agent_name": "finance"},
         )
         assert count == 1.0
 
     def test_observe_iterations(self):
         self.metrics.observe_iterations(3)
         count = self.registry.get_sample_value(
-            "test_agent_iterations_total_count", {},
+            "test_agent_iterations_total_count",
+            {},
         )
         assert count == 1.0
 
@@ -47,7 +49,21 @@ class TestAgentMetrics:
             {"agent_name": "planning", "error_type": "timeout"},
         )
         fb = self.registry.get_sample_value(
-            "test_agent_fallback_total", {"agent_name": "planning"},
+            "test_agent_fallback_total",
+            {"agent_name": "planning"},
         )
         assert err == 1.0
         assert fb == 1.0
+
+    def test_error_and_fallback_counts_are_exported_before_the_first_one(self):
+        self.metrics.record_routing("planning")
+        err = self.registry.get_sample_value(
+            "test_agent_errors_total",
+            {"agent_name": "planning", "error_type": "unknown"},
+        )
+        fb = self.registry.get_sample_value(
+            "test_agent_fallback_total",
+            {"agent_name": "planning"},
+        )
+        assert err == 0.0
+        assert fb == 0.0

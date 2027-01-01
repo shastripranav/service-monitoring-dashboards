@@ -23,10 +23,10 @@
       "title": "Active Models",
       "type": "stat",
       "gridPos": { "h": 6, "w": 4, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "count(count by (model) (demo_llm_requests_total))",
+          "expr": "count(count by (model) ({__name__=\"${prefix}llm_requests_total\"}))",
           "legendFormat": "",
           "refId": "A",
           "instant": true
@@ -60,10 +60,10 @@
       "description": "Requests per minute by model",
       "type": "timeseries",
       "gridPos": { "h": 6, "w": 10, "x": 4, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (model) (rate(demo_llm_requests_total[1m])) * 60",
+          "expr": "sum by (model) (rate({__name__=\"${prefix}llm_requests_total\"}[1m])) * 60",
           "legendFormat": "{{ model }}",
           "refId": "A"
         }
@@ -90,12 +90,13 @@
     {
       "id": 3,
       "title": "Cost Breakdown",
+      "description": "Estimated USD by model since the app started. Models without a price are left out and counted in Unpriced Requests.",
       "type": "piechart",
       "gridPos": { "h": 6, "w": 10, "x": 14, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (model) (demo_llm_cost_dollars_total)",
+          "expr": "sum by (model) ({__name__=\"${prefix}llm_cost_dollars_total\"} unless {__name__=\"${prefix}llm_unpriced_requests_total\"})",
           "legendFormat": "{{ model }}",
           "refId": "A",
           "instant": true
@@ -121,18 +122,18 @@
     {
       "id": 4,
       "title": "Token Usage",
-      "description": "Input vs output tokens per model over time",
+      "description": "Input vs output tokens per second by model",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (model) (rate(demo_llm_tokens_total{direction=\"input\"}[5m]))",
+          "expr": "sum by (model) (rate({__name__=\"${prefix}llm_tokens_total\", direction=\"input\"}[5m]))",
           "legendFormat": "{{ model }} input",
           "refId": "A"
         },
         {
-          "expr": "sum by (model) (rate(demo_llm_tokens_total{direction=\"output\"}[5m]))",
+          "expr": "sum by (model) (rate({__name__=\"${prefix}llm_tokens_total\", direction=\"output\"}[5m]))",
           "legendFormat": "{{ model }} output",
           "refId": "B"
         }
@@ -151,18 +152,19 @@
       },
       "options": {
         "tooltip": { "mode": "multi", "sort": "desc" },
-        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["sum"] }
+        "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean", "max"] }
       }
     },
     {
       "id": 5,
       "title": "Cost per Hour",
+      "description": "Estimated USD over the hour before each point. A counter younger than an hour is taken in full unless it was reset, because increase() misses its first value. Models without a price are left out and counted in Unpriced Requests.",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 7, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (model) (increase(demo_llm_cost_dollars_total[1h]))",
+          "expr": "sum by (model) (\n  (\n    last_over_time({__name__=\"${prefix}llm_cost_dollars_total\"}[1h]) and time() - last_over_time({__name__=\"${prefix}llm_cost_dollars_created\"}[1h]) < 3600\n    unless resets({__name__=\"${prefix}llm_cost_dollars_total\"}[1h]) > 0\n    or increase({__name__=\"${prefix}llm_cost_dollars_total\"}[1h])\n  )\n  unless {__name__=\"${prefix}llm_unpriced_requests_total\"}\n  unless (\n    last_over_time({__name__=\"${prefix}llm_unpriced_requests_total\"}[1h]) and last_over_time({__name__=\"${prefix}llm_cost_dollars_total\"}[1h]) == 0\n    unless {__name__=\"${prefix}llm_cost_dollars_total\"}\n  )\n)",
           "legendFormat": "{{ model }}",
           "refId": "A"
         }
@@ -188,24 +190,68 @@
       }
     },
     {
+      "id": 8,
+      "title": "Unpriced Requests",
+      "description": "Requests that used tokens on a provider and model with no entry in the rate table. Their cost is unknown, not zero, and is missing from the cost panels.",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 5, "x": 19, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "targets": [
+        {
+          "expr": "sum by (provider, model) ({__name__=\"${prefix}llm_unpriced_requests_total\"}) or on() count({__name__=\"${prefix}llm_requests_total\"}) * 0",
+          "legendFormat": "{{ provider }} {{ model }}",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "None", "color": "green" }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      }
+    },
+    {
       "id": 6,
       "title": "Latency Percentiles",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, sum by (le, model) (rate(demo_llm_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.50, sum by (le, model) (rate({__name__=\"${prefix}llm_request_duration_seconds_bucket\"}[5m])))",
           "legendFormat": "p50 {{ model }}",
           "refId": "A"
         },
         {
-          "expr": "histogram_quantile(0.95, sum by (le, model) (rate(demo_llm_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, model) (rate({__name__=\"${prefix}llm_request_duration_seconds_bucket\"}[5m])))",
           "legendFormat": "p95 {{ model }}",
           "refId": "B"
         },
         {
-          "expr": "histogram_quantile(0.99, sum by (le, model) (rate(demo_llm_request_duration_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le, model) (rate({__name__=\"${prefix}llm_request_duration_seconds_bucket\"}[5m])))",
           "legendFormat": "p99 {{ model }}",
           "refId": "C"
         }
@@ -239,10 +285,10 @@
       "title": "Error Rate",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (provider) (rate(demo_llm_errors_total[5m])) / sum by (provider) (rate(demo_llm_requests_total[5m])) * 100",
+          "expr": "sum by (provider) (rate({__name__=\"${prefix}llm_requests_total\", status=\"error\"}[5m])) / sum by (provider) (rate({__name__=\"${prefix}llm_requests_total\"}[5m])) * 100",
           "legendFormat": "{{ provider }}",
           "refId": "A"
         }
@@ -277,12 +323,35 @@
     }
   ],
   "schemaVersion": 39,
-  "tags": ["api", "usage", "monitoring"],
-  "templating": { "list": [] },
+  "tags": ["ai", "llm", "monitoring"],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus"
+      },
+      {
+        "name": "prefix",
+        "label": "Metric prefix",
+        "description": "Found in Prometheus, so it follows the prefix the app was started with",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": {
+          "query": "label_values({__name__=~\".*llm_requests_total\"}, __name__)",
+          "refId": "prefix"
+        },
+        "regex": "/^(.*)llm_requests_total$/",
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
   "time": { "from": "now-15m", "to": "now" },
   "timepicker": {},
   "timezone": "",
-  "title": "API Usage",
+  "title": "LLM API Monitor",
   "uid": "llm-api-monitor",
   "version": 1,
   "refresh": "5s"

@@ -23,10 +23,10 @@
       "title": "Routing Distribution",
       "type": "piechart",
       "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (agent_name) (demo_agent_routing_total)",
+          "expr": "sum by (agent_name) ({__name__=\"${prefix}agent_routing_total\"})",
           "legendFormat": "{{ agent_name }}",
           "refId": "A",
           "instant": true
@@ -55,13 +55,13 @@
       "description": "Average response time per agent",
       "type": "barchart",
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (agent_name) (rate(demo_agent_response_duration_sum[5m])) / sum by (agent_name) (rate(demo_agent_response_duration_count[5m]))",
-          "legendFormat": "{{ agent_name }}",
+          "expr": "sum by (agent_name) (rate({__name__=\"${prefix}agent_response_duration_sum\"}[5m])) / sum by (agent_name) (rate({__name__=\"${prefix}agent_response_duration_count\"}[5m]))",
           "refId": "A",
-          "instant": true
+          "instant": true,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -72,6 +72,7 @@
         "overrides": []
       },
       "options": {
+        "xField": "agent_name",
         "orientation": "horizontal",
         "barWidth": 0.7,
         "groupWidth": 0.7,
@@ -85,10 +86,10 @@
       "title": "Query Volume",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum(rate(demo_agent_routing_total[1m])) * 60",
+          "expr": "sum(rate({__name__=\"${prefix}agent_routing_total\"}[1m])) * 60",
           "legendFormat": "queries/min",
           "refId": "A"
         }
@@ -118,20 +119,20 @@
       "description": "Routing hops per query resolution",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "histogram_quantile(0.50, rate(demo_agent_iterations_total_bucket[5m]))",
+          "expr": "histogram_quantile(0.50, rate({__name__=\"${prefix}agent_iterations_total_bucket\"}[5m]))",
           "legendFormat": "p50",
           "refId": "A"
         },
         {
-          "expr": "histogram_quantile(0.95, rate(demo_agent_iterations_total_bucket[5m]))",
+          "expr": "histogram_quantile(0.95, rate({__name__=\"${prefix}agent_iterations_total_bucket\"}[5m]))",
           "legendFormat": "p95",
           "refId": "B"
         },
         {
-          "expr": "histogram_quantile(0.99, rate(demo_agent_iterations_total_bucket[5m]))",
+          "expr": "histogram_quantile(0.99, rate({__name__=\"${prefix}agent_iterations_total_bucket\"}[5m]))",
           "legendFormat": "p99",
           "refId": "C"
         }
@@ -160,15 +161,15 @@
       "title": "Error / Fallback Rate",
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (agent_name) (rate(demo_agent_errors_total[5m]))",
+          "expr": "sum by (agent_name) (rate(sum without (error_type) ({__name__=\"${prefix}agent_errors_total\"})[5m:15s]))",
           "legendFormat": "errors: {{ agent_name }}",
           "refId": "A"
         },
         {
-          "expr": "sum by (agent_name) (rate(demo_agent_fallback_total[5m]))",
+          "expr": "sum by (agent_name) (rate({__name__=\"${prefix}agent_fallback_total\"}[5m]))",
           "legendFormat": "fallback: {{ agent_name }}",
           "refId": "B"
         }
@@ -196,24 +197,24 @@
       "title": "Agent Status",
       "type": "table",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "targets": [
         {
-          "expr": "sum by (agent_name) (rate(demo_agent_routing_total[5m]))",
+          "expr": "sum by (agent_name) (rate({__name__=\"${prefix}agent_routing_total\"}[5m]))",
           "legendFormat": "{{ agent_name }}",
           "refId": "A",
           "instant": true,
           "format": "table"
         },
         {
-          "expr": "sum by (agent_name) (rate(demo_agent_response_duration_sum[5m])) / sum by (agent_name) (rate(demo_agent_response_duration_count[5m]))",
+          "expr": "sum by (agent_name) (rate({__name__=\"${prefix}agent_response_duration_sum\"}[5m])) / sum by (agent_name) (rate({__name__=\"${prefix}agent_response_duration_count\"}[5m]))",
           "legendFormat": "{{ agent_name }}",
           "refId": "B",
           "instant": true,
           "format": "table"
         },
         {
-          "expr": "sum by (agent_name) (rate(demo_agent_errors_total[5m]))",
+          "expr": "sum by (agent_name) (rate(sum without (error_type) ({__name__=\"${prefix}agent_errors_total\"})[5m:15s]))",
           "legendFormat": "{{ agent_name }}",
           "refId": "C",
           "instant": true,
@@ -262,7 +263,7 @@
                   ]
                 }
               },
-              { "id": "custom.displayMode", "value": "color-background" }
+              { "id": "custom.cellOptions", "value": { "type": "color-background" } }
             ]
           }
         ]
@@ -274,8 +275,31 @@
     }
   ],
   "schemaVersion": 39,
-  "tags": ["agent", "orchestration", "monitoring"],
-  "templating": { "list": [] },
+  "tags": ["ai", "agent", "orchestration", "monitoring"],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus"
+      },
+      {
+        "name": "prefix",
+        "label": "Metric prefix",
+        "description": "Found in Prometheus, so it follows the prefix the app was started with",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": {
+          "query": "label_values({__name__=~\".*agent_routing_total\"}, __name__)",
+          "refId": "prefix"
+        },
+        "regex": "/^(.*)agent_routing_total$/",
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
   "time": { "from": "now-15m", "to": "now" },
   "timepicker": {},
   "timezone": "",

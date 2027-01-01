@@ -4,25 +4,28 @@ import asyncio
 import os
 import random
 from contextlib import asynccontextmanager
+from typing import Annotated, Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.responses import Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from service_metrics import AgentMetrics, ModelMetrics, RequestMetrics
+from ai_monitor import AgentMetrics, LLMMetrics, ModelMetrics
 
-from .mock_agents import simulate_routing
+from .mock_agents import AGENTS, FALLBACK_AGENT, simulate_routing
+from .mock_llm import MODELS, simulate_llm_call
 from .mock_model import simulate_prediction
-from .mock_requests import DEMO_RATES, MODELS, simulate_request
 
 prefix = os.getenv("METRICS_PREFIX", "demo")
 _sim_interval = float(os.getenv("SIMULATION_INTERVAL", "2.0"))
 
-api_metrics = RequestMetrics(prefix=prefix, rates=DEMO_RATES)
+llm = LLMMetrics(prefix=prefix)
 ml = ModelMetrics(prefix=prefix)
 agent = AgentMetrics(prefix=prefix)
+for agent_name in AGENTS:
+    agent.initialize_agent(agent_name)
 
-_API_MODELS = tuple(MODELS)
+_LLM_MODELS = tuple(MODELS)
 _ML_MODELS = [
     ("sentiment-v2", "2.1.0"),
     ("toxicity-clf", "1.4.2"),
@@ -31,10 +34,10 @@ _ML_MODELS = [
 _tasks: list[asyncio.Task] = []
 
 
-async def _record_sample_request():
-    provider, model_name = random.choice(_API_MODELS)
-    result = await simulate_request(provider, model_name)
-    api_metrics.record_call(
+async def _record_llm_call():
+    provider, model_name = random.choice(_LLM_MODELS)
+    result = await simulate_llm_call(provider, model_name)
+    llm.record_call(
         provider=provider,
         model=model_name,
         input_tokens=result["input_tokens"],
@@ -45,10 +48,21 @@ async def _record_sample_request():
     )
 
 
-async def _run_api_simulation():
-    """Generate sample API usage metrics in a loop."""
+def _record_routing(result: dict):
+    agent.record_routing(result["agent_name"])
+    agent.observe_response(result["agent_name"], result["latency"])
+    agent.observe_iterations(result["iterations"])
+
+    if result["error"]:
+        agent.record_error(result["agent_name"], result["error_type"] or "unknown")
+    if result["fallback"]:
+        agent.record_fallback(result["agent_name"])
+
+
+async def _run_llm_simulation():
+    """Generates simulated LLM API call metrics in a loop."""
     while True:
-        await _record_sample_request()
+        await _record_llm_call()
         await asyncio.sleep(random.uniform(_sim_interval * 0.25, _sim_interval * 1.5))
 
 
@@ -73,23 +87,14 @@ async def _run_model_simulation():
 
 async def _run_agent_simulation():
     while True:
-        result = simulate_routing()
-        agent.record_routing(result["agent_name"])
-        agent.observe_response(result["agent_name"], result["latency"])
-        agent.observe_iterations(result["iterations"])
-
-        if result["error"]:
-            agent.record_error(result["agent_name"], result["error_type"] or "unknown")
-        if result["fallback"]:
-            agent.record_fallback(result["agent_name"])
-
+        _record_routing(simulate_routing())
         await asyncio.sleep(random.uniform(_sim_interval * 0.25, _sim_interval))
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # stagger tasks to avoid metric bursts on startup
-    _tasks.append(asyncio.create_task(_run_api_simulation()))
+    _tasks.append(asyncio.create_task(_run_llm_simulation()))
     await asyncio.sleep(0.3)
     _tasks.append(asyncio.create_task(_run_model_simulation()))
     await asyncio.sleep(0.3)
@@ -99,7 +104,7 @@ async def lifespan(app: FastAPI):
         t.cancel()
 
 
-app = FastAPI(title="Service Monitoring Demo", lifespan=lifespan)
+app = FastAPI(title="AI Monitoring Demo", lifespan=lifespan)
 
 
 @app.get("/metrics")
@@ -113,13 +118,23 @@ async def health():
 
 
 @app.post("/api/simulate")
-async def simulate_burst(count: int = 20):
-    """Trigger a burst of simulated activity for demo purposes."""
-    for _ in range(count):
-        await _record_sample_request()
+async def simulate_burst(
+    count: Annotated[int, Query(ge=1, le=100)] = 20,
+    scenario: Literal["normal", "fallback"] = "normal",
+):
+    """Simulate mixed traffic or generic planning replies without errors or LLM calls."""
+    if scenario == "fallback":
+        for _ in range(count):
+            _record_routing(simulate_routing(force_fallback=True))
+        return {
+            "simulated": count,
+            "types": ["agent"],
+            "scenario": scenario,
+            "agent": FALLBACK_AGENT,
+        }
 
-        routing = simulate_routing()
-        agent.record_routing(routing["agent_name"])
-        agent.observe_response(routing["agent_name"], routing["latency"])
+    for _ in range(count):
+        await _record_llm_call()
+        _record_routing(simulate_routing())
 
     return {"simulated": count, "types": ["llm", "agent"]}

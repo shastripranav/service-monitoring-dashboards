@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# pricing per token, not per 1K — avoids division in hot path
+# Illustrative USD rates per token, retained from 0.1.0. Supply rates for your deployment.
 COST_PER_TOKEN: dict[str, dict[str, dict[str, float]]] = {
     "openai": {
         "gpt-4o": {"input": 2.50 / 1_000_000, "output": 10.00 / 1_000_000},

@@ -3,25 +3,17 @@ from __future__ import annotations
 import asyncio
 import random
 
-# Illustrative rates in USD per token for the simulated traffic only.
-DEMO_RATES = {
-    "demo-a": {
-        "standard": {"input": 2.50 / 1_000_000, "output": 10.00 / 1_000_000},
-        "compact": {"input": 0.15 / 1_000_000, "output": 0.60 / 1_000_000},
-    },
-    "demo-b": {
-        "balanced": {"input": 3.00 / 1_000_000, "output": 15.00 / 1_000_000},
-    },
-}
-
+# Traffic is made up. Nothing here calls a provider.
 MODELS = {
-    ("demo-a", "standard"): {"latency": (0.5, 2.0), "tokens": (200, 800)},
-    ("demo-a", "compact"): {"latency": (0.1, 0.5), "tokens": (50, 400)},
-    ("demo-b", "balanced"): {"latency": (0.4, 1.8), "tokens": (100, 600)},
+    ("openai", "gpt-4o"): {"latency": (0.5, 2.0), "tokens": (200, 800)},
+    ("openai", "gpt-4o-mini"): {"latency": (0.1, 0.5), "tokens": (50, 400)},
+    ("anthropic", "claude-3-5-sonnet"): {"latency": (0.4, 1.8), "tokens": (100, 600)},
+    # has no entry in COST_PER_TOKEN on purpose, to show how a missing price appears
+    ("groq", "openai/gpt-oss-120b"): {"latency": (0.1, 0.4), "tokens": (100, 600)},
 }
 
 
-async def simulate_request(provider: str, model: str) -> dict:
+async def simulate_llm_call(provider: str, model: str) -> dict:
     cfg = MODELS.get((provider, model), {"latency": (0.2, 1.0), "tokens": (100, 500)})
 
     latency = random.uniform(*cfg["latency"])
