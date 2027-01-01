@@ -22,7 +22,7 @@ services:
       - demo-app
 
   grafana:
-    image: grafana/grafana:13.3.3
+    image: grafana/grafana:13.4.1
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     environment:
